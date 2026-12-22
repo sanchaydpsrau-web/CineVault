@@ -10,7 +10,15 @@ from werkzeug.security import generate_password_hash, check_password_hash
 from dotenv import load_dotenv
 
 from db import get_connection
-from tmdb import search_movie
+
+from tmdb import (
+    search_movie,
+    get_movie_full_details,
+    get_poster_url,
+    get_backdrop_url,
+    get_person_full_details,
+    get_profile_url
+)
 
 load_dotenv()
 
@@ -55,6 +63,7 @@ def execute_db(sql, values=()):
 # ==========================================
 
 def update_movie_from_tmdb(movie):
+
     if movie.get("poster_path") and movie.get("tmdb_id"):
         return movie
 
@@ -101,7 +110,7 @@ def update_movie_from_tmdb(movie):
         return updated_movie if updated_movie else movie
 
     except Exception as error:
-        print("TMDB ERROR:", repr(error))
+        print("TMDB UPDATE ERROR:", repr(error))
         return movie
 
 
@@ -135,6 +144,7 @@ def admin_required(function):
 
 @app.route("/")
 def home():
+
     featured = query_db(
         """
         SELECT * FROM movies
@@ -148,7 +158,11 @@ def home():
         one=True
     )["total"]
 
-    return render_template("index.html", featured=featured, total=total)
+    return render_template(
+        "index.html",
+        featured=featured,
+        total=total
+    )
 
 
 # ==========================================
@@ -157,6 +171,7 @@ def home():
 
 @app.route("/explore")
 def explore():
+
     search = request.args.get("q", "").strip()
     genre = request.args.get("genre", "").strip()
 
@@ -196,21 +211,172 @@ def explore():
 
 @app.route("/movie/<int:movie_id>")
 def movie_detail(movie_id):
+
+    print("\n" + "=" * 45)
     print("MOVIE DETAIL ROUTE WORKING:", movie_id)
 
-    movie = query_db(
-        "SELECT * FROM movies WHERE movie_id = %s",
-        (movie_id,),
-        one=True
-    )
+    try:
+        movie = query_db(
+            "SELECT * FROM movies WHERE movie_id = %s",
+            (movie_id,),
+            one=True
+        )
 
-    if not movie:
-        flash("That movie could not be found.", "warning")
+        if not movie:
+            print("MOVIE NOT FOUND")
+            flash("That movie could not be found.", "warning")
+            return redirect(url_for("explore"))
+
+        movie = update_movie_from_tmdb(movie)
+
+        details = None
+
+        if movie.get("tmdb_id"):
+
+            try:
+                print("FETCHING FULL TMDB DETAILS:", movie["tmdb_id"])
+
+                details = get_movie_full_details(movie["tmdb_id"])
+
+                print("TMDB DETAILS RECEIVED:", bool(details))
+
+            except Exception as error:
+                print("TMDB DETAILS ERROR:", repr(error))
+
+        else:
+            print("NO TMDB ID FOUND FOR THIS MOVIE")
+
+        if details:
+
+            credits = details.get("credits", {})
+            videos = details.get("videos", {}).get("results", [])
+
+            cast = credits.get("cast", [])[:12]
+            crew = credits.get("crew", [])
+
+            directors = [
+                person for person in crew
+                if person.get("job") == "Director"
+            ]
+
+            writers = [
+                person for person in crew
+                if person.get("job") in ["Writer", "Screenplay"]
+            ]
+
+            trailers = [
+                video for video in videos
+                if video.get("site") == "YouTube"
+                and video.get("type") == "Trailer"
+            ]
+
+            similar = details.get("similar", {}).get("results", [])[:8]
+
+            details["cast"] = cast
+            details["directors"] = directors
+            details["writers"] = writers
+            details["trailers"] = trailers
+            details["similar"] = similar
+
+            details["backdrop_url"] = get_backdrop_url(
+                details.get("backdrop_path")
+            )
+
+            for person in cast:
+                person["photo_url"] = get_poster_url(
+                    person.get("profile_path"),
+                    "w185"
+                )
+
+            for similar_movie in similar:
+                similar_movie["poster_url"] = get_poster_url(
+                    similar_movie.get("poster_path"),
+                    "w342"
+                )
+
+        print("DETAILS LOADED:", bool(details))
+        print("CAST COUNT:", len(details.get("cast", [])) if details else 0)
+        print("DIRECTORS:", len(details.get("directors", [])) if details else 0)
+        print("TRAILERS:", len(details.get("trailers", [])) if details else 0)
+        print("SIMILAR MOVIES:", len(details.get("similar", [])) if details else 0)
+        print("=" * 45 + "\n")
+
+        return render_template(
+            "movie.html",
+            movie=movie,
+            details=details
+        )
+
+    except Exception as error:
+        print("MOVIE PAGE ERROR:", repr(error))
+        raise
+
+
+# ==========================================
+# ACTOR PROFILE
+# ==========================================
+
+@app.route("/person/<int:person_id>")
+def person_detail(person_id):
+
+    try:
+        print("FETCHING ACTOR PROFILE:", person_id)
+
+        details = get_person_full_details(person_id)
+
+        if not details:
+            flash("Actor information could not be found.", "warning")
+            return redirect(url_for("explore"))
+
+        movie_credits = details.get("movie_credits", {})
+        tv_credits = details.get("tv_credits", {})
+
+        movies = movie_credits.get("cast", [])
+        tv_shows = tv_credits.get("cast", [])
+
+        movies = sorted(
+            movies,
+            key=lambda item: item.get("release_date") or "",
+            reverse=True
+        )
+
+        tv_shows = sorted(
+            tv_shows,
+            key=lambda item: item.get("first_air_date") or "",
+            reverse=True
+        )
+
+        for movie in movies:
+            movie["poster_url"] = get_poster_url(
+                movie.get("poster_path"),
+                "w342"
+            )
+
+        for show in tv_shows:
+            show["poster_url"] = get_poster_url(
+                show.get("poster_path"),
+                "w342"
+            )
+
+        details["profile_url"] = get_profile_url(
+            details.get("profile_path")
+        )
+
+        print("ACTOR:", details.get("name"))
+        print("MOVIE CREDITS:", len(movies))
+        print("TV CREDITS:", len(tv_shows))
+
+        return render_template(
+            "person.html",
+            person=details,
+            movies=movies,
+            tv_shows=tv_shows
+        )
+
+    except Exception as error:
+        print("ACTOR PROFILE ERROR:", repr(error))
+        flash("Could not load actor profile.", "warning")
         return redirect(url_for("explore"))
-
-    movie = update_movie_from_tmdb(movie)
-
-    return render_template("movie.html", movie=movie)
 
 
 # ==========================================
@@ -219,12 +385,17 @@ def movie_detail(movie_id):
 
 @app.route("/register", methods=["GET", "POST"])
 def register():
+
     if request.method == "POST":
+
         username = request.form.get("username", "").strip()
         password = request.form.get("password", "")
 
         if len(username) < 3 or len(password) < 8:
-            flash("Username must have 3 characters and password 8 characters.", "warning")
+            flash(
+                "Username must have 3 characters and password 8 characters.",
+                "warning"
+            )
             return redirect(url_for("register"))
 
         try:
@@ -252,7 +423,9 @@ def register():
 
 @app.route("/login", methods=["GET", "POST"])
 def login():
+
     if request.method == "POST":
+
         username = request.form.get("username", "").strip()
         password = request.form.get("password", "")
 
@@ -263,6 +436,7 @@ def login():
         )
 
         if user and check_password_hash(user["password_hash"], password):
+
             session.clear()
             session["user_id"] = user["user_id"]
             session["username"] = user["username"]
@@ -281,8 +455,10 @@ def login():
 
 @app.route("/logout")
 def logout():
+
     session.clear()
     flash("You have been logged out.", "success")
+
     return redirect(url_for("home"))
 
 
@@ -293,6 +469,7 @@ def logout():
 @app.route("/watchlist")
 @login_required
 def watchlist():
+
     movies = query_db(
         """
         SELECT m.*, w.watched, w.watchlist_id
@@ -310,6 +487,7 @@ def watchlist():
 @app.route("/watchlist/add/<int:movie_id>", methods=["POST"])
 @login_required
 def add_watchlist(movie_id):
+
     execute_db(
         """
         INSERT IGNORE INTO watchlist (user_id, movie_id)
@@ -319,12 +497,14 @@ def add_watchlist(movie_id):
     )
 
     flash("Movie saved to your watchlist.", "success")
+
     return redirect(request.referrer or url_for("explore"))
 
 
 @app.route("/watchlist/toggle/<int:watchlist_id>", methods=["POST"])
 @login_required
 def toggle_watched(watchlist_id):
+
     item = query_db(
         """
         SELECT watched FROM watchlist
@@ -349,6 +529,7 @@ def toggle_watched(watchlist_id):
 @app.route("/watchlist/remove/<int:watchlist_id>", methods=["POST"])
 @login_required
 def remove_watchlist(watchlist_id):
+
     execute_db(
         """
         DELETE FROM watchlist
@@ -358,6 +539,7 @@ def remove_watchlist(watchlist_id):
     )
 
     flash("Movie removed.", "success")
+
     return redirect(url_for("watchlist"))
 
 
@@ -367,7 +549,9 @@ def remove_watchlist(watchlist_id):
 
 @app.route("/admin/login", methods=["GET", "POST"])
 def admin_login():
+
     if request.method == "POST":
+
         password = request.form.get("password", "")
 
         if password and password == os.getenv("ADMIN_PASSWORD", ""):
@@ -381,13 +565,16 @@ def admin_login():
 
 @app.route("/admin/logout")
 def admin_logout():
+
     session.pop("is_admin", None)
+
     return redirect(url_for("home"))
 
 
 @app.route("/admin")
 @admin_required
 def admin():
+
     movies = query_db(
         "SELECT * FROM movies ORDER BY title LIMIT 300"
     )
@@ -397,12 +584,17 @@ def admin():
         one=True
     )["total"]
 
-    return render_template("admin.html", movies=movies, total=total)
+    return render_template(
+        "admin.html",
+        movies=movies,
+        total=total
+    )
 
 
 @app.route("/admin/add", methods=["POST"])
 @admin_required
 def admin_add():
+
     title = request.form.get("title", "").strip()
     genres = request.form.get("genres", "").strip()
     year = request.form.get("year") or None
@@ -415,6 +607,7 @@ def admin_add():
             """,
             (title, genres, year)
         )
+
         flash("Movie added.", "success")
 
     return redirect(url_for("admin"))
@@ -423,12 +616,14 @@ def admin_add():
 @app.route("/admin/delete/<int:movie_id>", methods=["POST"])
 @admin_required
 def admin_delete(movie_id):
+
     execute_db(
         "DELETE FROM movies WHERE movie_id = %s",
         (movie_id,)
     )
 
     flash("Movie deleted.", "success")
+
     return redirect(url_for("admin"))
 
 
@@ -446,6 +641,7 @@ def server_error(error):
 # ==========================================
 
 if __name__ == "__main__":
+
     app.run(
         host="127.0.0.1",
         port=5000,

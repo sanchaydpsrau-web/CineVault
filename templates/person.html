@@ -1,0 +1,166 @@
+
+{% extends "base.html" %}
+
+{% block title %}{{ person.name }} | CineVault{% endblock %}
+
+{% block content %}
+
+<section class="person-page">
+
+    <!-- ACTOR PROFILE HEADER -->
+    <div class="person-header">
+
+        <div class="person-image">
+            {% if person.profile_url %}
+                <img src="{{ person.profile_url }}" alt="{{ person.name }}">
+            {% else %}
+                <div class="person-placeholder">C</div>
+            {% endif %}
+        </div>
+
+        <div class="person-information">
+
+            <p class="section-label">CINEVAULT EXCLUSIVE</p>
+
+            <h1>{{ person.name }}</h1>
+
+            {% if person.known_for_department %}
+                <p class="person-department">
+                    {{ person.known_for_department }}
+                </p>
+            {% endif %}
+
+            {% if person.birthday %}
+                <p><strong>Birthday:</strong> {{ person.birthday }}</p>
+            {% endif %}
+
+            {% if person.place_of_birth %}
+                <p><strong>Birthplace:</strong> {{ person.place_of_birth }}</p>
+            {% endif %}
+
+            {% if person.deathday %}
+                <p><strong>Deathday:</strong> {{ person.deathday }}</p>
+            {% endif %}
+
+            <h3>Biography</h3>
+
+            {% if person.biography %}
+                <p class="person-biography">
+                    {{ person.biography }}
+                </p>
+            {% else %}
+                <p>Biography is currently unavailable.</p>
+            {% endif %}
+
+        </div>
+    </div>
+
+
+    <!-- MOVIE FILMOGRAPHY -->
+    <section class="person-filmography">
+
+        <h2>Movie Filmography</h2>
+
+        <p class="section-description">
+            Movies featuring {{ person.name }}
+        </p>
+
+        {% if movies %}
+
+            <div class="movie-grid">
+
+                {% for movie in movies %}
+
+                    <div class="movie-card">
+
+                        {% if movie.poster_url %}
+                            <img src="{{ movie.poster_url }}"
+                                 alt="{{ movie.title }}">
+                        {% else %}
+                            <div class="poster-placeholder">
+                                CINEVAULT
+                            </div>
+                        {% endif %}
+
+                        <div class="movie-card-info">
+
+                            <h3>{{ movie.title }}</h3>
+
+                            {% if movie.release_date %}
+                                <p>{{ movie.release_date[:4] }}</p>
+                            {% endif %}
+
+                            {% if movie.character %}
+                                <p>As {{ movie.character }}</p>
+                            {% endif %}
+
+                        </div>
+
+                    </div>
+
+                {% endfor %}
+
+            </div>
+
+        {% else %}
+            <p>No movie credits available.</p>
+        {% endif %}
+
+    </section>
+
+
+    <!-- TV FILMOGRAPHY -->
+    <section class="person-filmography">
+
+        <h2>TV Shows</h2>
+
+        <p class="section-description">
+            Television appearances
+        </p>
+
+        {% if tv_shows %}
+
+            <div class="movie-grid">
+
+                {% for show in tv_shows %}
+
+                    <div class="movie-card">
+
+                        {% if show.poster_url %}
+                            <img src="{{ show.poster_url }}"
+                                 alt="{{ show.name }}">
+                        {% else %}
+                            <div class="poster-placeholder">
+                                CINEVAULT
+                            </div>
+                        {% endif %}
+
+                        <div class="movie-card-info">
+
+                            <h3>{{ show.name }}</h3>
+
+                            {% if show.first_air_date %}
+                                <p>{{ show.first_air_date[:4] }}</p>
+                            {% endif %}
+
+                            {% if show.character %}
+                                <p>As {{ show.character }}</p>
+                            {% endif %}
+
+                        </div>
+
+                    </div>
+
+                {% endfor %}
+
+            </div>
+
+        {% else %}
+            <p>No TV credits available.</p>
+        {% endif %}
+
+    </section>
+
+</section>
+
+{% endblock %}

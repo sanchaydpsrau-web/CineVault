@@ -19,3 +19,199 @@
 .detail-poster {
     overflow: hidden;
 }
+
+/* ==========================================
+   CINEVAULT CINEMATIC MOVIE DETAILS
+========================================== */
+
+.cinema-hero {
+    min-height: 520px;
+    padding: 55px 6%;
+    display: flex;
+    align-items: center;
+    background-color: #090a0d;
+    background-size: cover;
+    background-position: center;
+    border-radius: 18px;
+    margin: 20px 0 45px;
+    overflow: hidden;
+}
+
+.cinema-content {
+    display: flex;
+    align-items: center;
+    gap: 45px;
+    width: 100%;
+    max-width: 1200px;
+}
+
+.cinema-poster {
+    flex: 0 0 270px;
+}
+
+.cinema-poster img {
+    width: 100%;
+    border-radius: 14px;
+    box-shadow: 0 20px 55px rgba(0,0,0,.65);
+}
+
+.cinema-info {
+    max-width: 700px;
+}
+
+.cinema-info h1 {
+    font-size: clamp(36px, 5vw, 64px);
+    line-height: 1.05;
+    margin: 12px 0;
+}
+
+.movie-extra {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 10px 2%;
+}
+
+.movie-section {
+    margin: 55px 0;
+}
+
+.movie-section h2,
+.crew-info h2 {
+    font-size: 26px;
+    margin-bottom: 22px;
+}
+
+.crew-info {
+    display: inline-block;
+    min-width: 220px;
+    margin: 15px 45px 25px 0;
+}
+
+.cast-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+    gap: 22px;
+}
+
+.cast-card {
+    background: #14161c;
+    border: 1px solid #292c35;
+    border-radius: 12px;
+    overflow: hidden;
+    transition: transform .25s, border-color .25s;
+}
+
+.cast-card:hover {
+    transform: translateY(-6px);
+    border-color: #e3263e;
+}
+
+.cast-card img,
+.cast-placeholder {
+    width: 100%;
+    height: 190px;
+    object-fit: cover;
+}
+
+.cast-placeholder,
+.poster-placeholder {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #252832;
+    color: #e3263e;
+    font-size: 42px;
+    font-weight: bold;
+}
+
+.cast-card h3 {
+    font-size: 15px;
+    margin: 12px 10px 5px;
+}
+
+.cast-card p {
+    color: #a5a7b0;
+    font-size: 13px;
+    margin: 0 10px 14px;
+}
+
+.trailer-link {
+    margin: 12px 0;
+}
+
+.trailer-link a {
+    color: #f0f0f0;
+    text-decoration: none;
+    padding: 14px 18px;
+    display: inline-block;
+    background: #171a22;
+    border-radius: 8px;
+    border: 1px solid #303440;
+}
+
+.trailer-link a:hover {
+    border-color: #e3263e;
+    color: #e3263e;
+}
+
+.similar-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 22px;
+}
+
+.similar-card {
+    color: inherit;
+    text-decoration: none;
+    transition: transform .25s;
+}
+
+.similar-card:hover {
+    transform: translateY(-5px);
+}
+
+.similar-card img,
+.similar-card .poster-placeholder {
+    width: 100%;
+    aspect-ratio: 2 / 3;
+    object-fit: cover;
+    border-radius: 10px;
+}
+
+.similar-card h3 {
+    font-size: 14px;
+    margin: 10px 0 4px;
+}
+
+.similar-card p {
+    color: #e5b84b;
+    font-size: 13px;
+}
+
+.tmdb-credit {
+    color: #888;
+    font-size: 12px;
+    text-align: center;
+    margin: 50px 0 20px;
+}
+
+@media (max-width: 700px) {
+    .cinema-content {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 25px;
+    }
+
+    .cinema-poster {
+        flex-basis: auto;
+        width: 190px;
+    }
+
+    .cinema-hero {
+        padding: 30px 20px;
+    }
+
+    .cast-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
