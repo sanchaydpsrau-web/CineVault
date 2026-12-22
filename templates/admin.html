@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block title %}Admin — CineVault{% endblock %}
+{% block content %}
+<section class="page-heading"><p class="eyebrow">CONTROL ROOM</p><h1>Vault <em>management.</em></h1><p>{{ total }} movies currently stored. <a href="{{ url_for('admin_logout') }}">Admin logout</a></p></section>
+<section class="admin-panel"><h2>Add a movie</h2><form method="post" action="{{ url_for('admin_add') }}" class="admin-form"><input name="title" placeholder="Movie title" required><input name="genres" placeholder="Genres, comma separated"><input name="year" type="number" min="1880" max="2100" placeholder="Year"><button class="button primary">Add movie</button></form></section>
+<h2 class="subheading">Catalogue preview</h2><div class="table-wrap"><table><thead><tr><th>ID</th><th>Title</th><th>Genres</th><th>Year</th><th>Action</th></tr></thead><tbody>{% for movie in movies %}<tr><td>{{ movie.movie_id }}</td><td>{{ movie.title }}</td><td>{{ movie.genres }}</td><td>{{ movie.release_year or '—' }}</td><td><form method="post" action="{{ url_for('admin_delete', movie_id=movie.movie_id) }}" onsubmit="return confirm('Delete this movie?')"><button class="remove-button">Delete</button></form></td></tr>{% endfor %}</tbody></table></div>
+{% endblock %}

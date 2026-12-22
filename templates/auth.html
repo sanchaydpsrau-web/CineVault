@@ -1,0 +1,5 @@
+{% extends "base.html" %}
+{% block title %}{{ mode }} — CineVault{% endblock %}
+{% block content %}
+<section class="auth-wrap"><p class="eyebrow">YOUR CINEMA, YOUR COLLECTION</p><h1>{{ mode }} to <em>CineVault.</em></h1><form method="post" class="auth-form"><label>Username<input name="username" minlength="3" required></label><label>Password<input name="password" type="password" minlength="8" required></label><button class="button primary">{{ mode }}</button></form><p class="muted">{% if mode=='Login' %}New here? <a href="{{ url_for('register') }}">Create an account</a>{% else %}Already registered? <a href="{{ url_for('login') }}">Log in</a>{% endif %}</p></section>
+{% endblock %}

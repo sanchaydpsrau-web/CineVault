@@ -1,0 +1,84 @@
+
+{% extends "base.html" %}
+{% block title %}Explore — CineVault{% endblock %}
+
+{% block content %}
+
+<section class="page-heading">
+    <p class="eyebrow">THE COLLECTION</p>
+    <h1>Explore the <em>vault.</em></h1>
+    <p>Search the library and discover your next favourite film.</p>
+</section>
+
+<form class="searchbar" method="get">
+    <input
+        name="q"
+        value="{{ search }}"
+        placeholder="Search by movie title..."
+    >
+
+    <select name="genre">
+        <option value="">All genres</option>
+
+        {% for g in genres %}
+        <option value="{{ g }}" {% if selected_genre == g %}selected{% endif %}>
+            {{ g }}
+        </option>
+        {% endfor %}
+    </select>
+
+    <button class="button primary">Search</button>
+</form>
+
+<p class="result-count">
+    {{ movies|length }} results shown · Maximum 300 per search
+</p>
+
+<div class="movie-grid">
+
+    {% for movie in movies %}
+
+    <a class="movie-card" href="{{ url_for('movie_detail', movie_id=movie.movie_id) }}">
+
+        <div class="poster">
+
+            {% if movie.poster_path %}
+
+                <img
+                    src="https://image.tmdb.org/t/p/w500{{ movie.poster_path }}"
+                    alt="{{ movie.title }} poster"
+                    loading="lazy"
+                >
+
+            {% else %}
+
+                <div class="poster-placeholder">
+                    <span class="poster-monogram">{{ movie.title[:1] }}</span>
+                    <span class="poster-year">
+                        {{ movie.release_year or 'CLASSIC' }}
+                    </span>
+                </div>
+
+            {% endif %}
+
+        </div>
+
+        <div class="movie-meta">
+            <h3>{{ movie.title }}</h3>
+            <p>{{ movie.genres }}</p>
+            <span class="rating">
+                ★ {{ movie.average_rating or '—' }}
+            </span>
+        </div>
+
+    </a>
+
+    {% else %}
+
+    <p>No matching movies found. Try another search.</p>
+
+    {% endfor %}
+
+</div>
+
+{% endblock %}

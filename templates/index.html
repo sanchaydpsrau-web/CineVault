@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}CineVault — Discover Cinema{% endblock %}
+{% block content %}
+<section class="hero">
+  <div class="hero-copy">
+    <p class="eyebrow">YOUR PERSONAL CINEMA UNIVERSE</p>
+    <h1>Stories worth<br><em>keeping.</em></h1>
+    <p class="hero-text">Discover films, explore genres and build a collection that is entirely yours.</p>
+    <div class="hero-actions"><a class="button primary" href="{{ url_for('explore') }}">Explore the vault</a><a class="text-link" href="{{ url_for('register') }}">Create your collection ↗</a></div>
+    <div class="stat"><strong>{{ total }}</strong><span>FILMS IN THE VAULT</span></div>
+  </div>
+  <div class="hero-art"><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><div class="vault-symbol">CV</div><div class="art-label">THE ART OF<br>DISCOVERY</div></div>
+</section>
+<section class="section-head"><div><p class="eyebrow">CURATED FOR YOU</p><h2>Featured <em>films</em></h2></div><a class="text-link" href="{{ url_for('explore') }}">View all films ↗</a></section>
+<div class="movie-grid">
+{% for movie in featured %}
+  <a class="movie-card" href="{{ url_for('movie_detail', movie_id=movie.movie_id) }}">
+    <div class="poster poster-{{ loop.index }}"><span class="poster-monogram">{{ movie.title[:1] }}</span><span class="poster-year">{{ movie.release_year or 'CLASSIC' }}</span></div>
+    <div class="movie-meta"><h3>{{ movie.title }}</h3><p>{{ movie.genres }}</p><span class="rating">★ {{ movie.average_rating or '—' }}</span></div>
+  </a>
+{% else %}
+  <p>No movies yet. Import the MovieLens dataset to populate your vault.</p>
+{% endfor %}
+</div>
+{% endblock %}

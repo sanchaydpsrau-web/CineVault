@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block title %}My Vault — CineVault{% endblock %}
+{% block content %}
+<section class="page-heading"><p class="eyebrow">YOUR PERSONAL COLLECTION</p><h1>My <em>vault.</em></h1><p>Films you've saved for later.</p></section>
+<div class="watchlist">{% for movie in movies %}<article class="watch-row"><div class="mini-poster">{{ movie.title[:1] }}</div><div class="watch-info"><h3>{{ movie.title }}</h3><p>{{ movie.genres }} · {{ movie.release_year or 'Year unknown' }}</p><span class="status">{{ 'WATCHED' if movie.watched else 'TO WATCH' }}</span></div><form method="post" action="{{ url_for('toggle_watched', watchlist_id=movie.watchlist_id) }}"><button class="button secondary">{{ 'Mark unwatched' if movie.watched else 'Mark watched' }}</button></form><form method="post" action="{{ url_for('remove_watchlist', watchlist_id=movie.watchlist_id) }}"><button class="remove-button">Remove</button></form></article>{% else %}<div class="empty-state"><h2>Your vault is waiting.</h2><p>Explore movies and add your first film.</p><a class="button primary" href="{{ url_for('explore') }}">Explore movies</a></div>{% endfor %}</div>
+{% endblock %}
