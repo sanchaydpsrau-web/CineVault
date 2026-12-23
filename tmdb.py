@@ -1,6 +1,7 @@
 
 import os
 import re
+import time
 import requests
 from dotenv import load_dotenv
 
@@ -17,47 +18,87 @@ HEADERS = {
 }
 
 
+# -----------------------------------------
+# TMDB REQUEST WITH AUTOMATIC RETRIES
+# -----------------------------------------
+
 def tmdb_request(endpoint, params=None):
+
     if not TMDB_ACCESS_TOKEN:
         raise ValueError("TMDB_ACCESS_TOKEN is missing from .env")
 
-    response = requests.get(
-        f"{BASE_URL}/{endpoint}",
-        headers=HEADERS,
-        params=params,
-        timeout=20
-    )
+    last_error = None
 
-    response.raise_for_status()
-    return response.json()
+    for attempt in range(4):
+
+        try:
+            response = requests.get(
+                f"{BASE_URL}/{endpoint}",
+                headers=HEADERS,
+                params=params,
+                timeout=(10, 30)
+            )
+
+            response.raise_for_status()
+            return response.json()
+
+        except requests.exceptions.RequestException as error:
+
+            last_error = error
+
+            print(
+                f"TMDB connection attempt "
+                f"{attempt + 1}/4 failed: {error}"
+            )
+
+            if attempt < 3:
+                time.sleep(2 ** attempt)
+
+    raise last_error
 
 
-# ---------------- MOVIE FUNCTIONS ----------------
+# -----------------------------------------
+# MOVIE SEARCH
+# -----------------------------------------
 
 def search_movie(title, year=None):
+
     clean_title = re.sub(
         r"\s*\(\d{4}\)\s*$",
         "",
         title
     ).strip()
 
-    params = {"query": clean_title}
+    params = {
+        "query": clean_title
+    }
 
     if year:
         params["year"] = year
 
-    data = tmdb_request("search/movie", params)
+    data = tmdb_request(
+        "search/movie",
+        params
+    )
+
     results = data.get("results", [])
 
     if not results and year:
+
         params.pop("year", None)
-        data = tmdb_request("search/movie", params)
+
+        data = tmdb_request(
+            "search/movie",
+            params
+        )
+
         results = data.get("results", [])
 
     if not results:
         return None
 
     movie = results[0]
+
     movie["poster_url"] = get_poster_url(
         movie.get("poster_path")
     )
@@ -65,7 +106,12 @@ def search_movie(title, year=None):
     return movie
 
 
+# -----------------------------------------
+# COMPLETE MOVIE DETAILS
+# -----------------------------------------
+
 def get_movie_full_details(tmdb_id):
+
     return tmdb_request(
         f"movie/{tmdb_id}",
         {
@@ -74,12 +120,17 @@ def get_movie_full_details(tmdb_id):
     )
 
 
-# ---------------- ACTOR / PERSON FUNCTIONS ----------------
+# -----------------------------------------
+# PERSON SEARCH
+# -----------------------------------------
 
 def search_person(name):
+
     data = tmdb_request(
         "search/person",
-        {"query": name}
+        {
+            "query": name
+        }
     )
 
     results = data.get("results", [])
@@ -90,19 +141,26 @@ def search_person(name):
     return results[0]
 
 
+# -----------------------------------------
+# PERSON DETAILS
+# -----------------------------------------
+
 def get_person_details(person_id):
+
     return tmdb_request(
         f"person/{person_id}"
     )
 
 
 def get_person_credits(person_id):
+
     return tmdb_request(
         f"person/{person_id}/combined_credits"
     )
 
 
 def get_person_full_details(person_id):
+
     return tmdb_request(
         f"person/{person_id}",
         {
@@ -111,9 +169,12 @@ def get_person_full_details(person_id):
     )
 
 
-# ---------------- IMAGE FUNCTIONS ----------------
+# -----------------------------------------
+# IMAGE URL FUNCTIONS
+# -----------------------------------------
 
 def get_poster_url(path, size="w500"):
+
     if not path:
         return None
 
@@ -121,6 +182,7 @@ def get_poster_url(path, size="w500"):
 
 
 def get_backdrop_url(path, size="original"):
+
     if not path:
         return None
 
@@ -128,52 +190,37 @@ def get_backdrop_url(path, size="original"):
 
 
 def get_profile_url(path, size="w500"):
+
     if not path:
         return None
 
     return f"{IMAGE_URL}{size}{path}"
 
 
-# ---------------- TEST ----------------
+# -----------------------------------------
+# TEST
+# -----------------------------------------
 
 if __name__ == "__main__":
 
     movie = search_movie("Inception", 2010)
 
     if movie:
+
         print("MOVIE:", movie.get("title"))
         print("TMDB ID:", movie.get("id"))
+        print("POSTER:", movie.get("poster_path"))
 
-        details = get_movie_full_details(movie["id"])
+        details = get_movie_full_details(
+            movie["id"]
+        )
 
-        print("CAST:", len(
-            details.get("credits", {}).get("cast", [])
-        ))
+        cast = details.get(
+            "credits", {}
+        ).get("cast", [])
 
-        cast = details.get("credits", {}).get("cast", [])
-
-        if cast:
-            person_id = cast[0]["id"]
-
-            person = get_person_full_details(person_id)
-
-            print("\nPERSON:", person.get("name"))
-            print("BIOGRAPHY:", person.get("biography"))
-            print("BIRTHDAY:", person.get("birthday"))
-            print("PROFILE:", get_profile_url(
-                person.get("profile_path")
-            ))
-
-            movie_credits = person.get(
-                "movie_credits", {}
-            ).get("cast", [])
-
-            tv_credits = person.get(
-                "tv_credits", {}
-            ).get("cast", [])
-
-            print("MOVIE CREDITS:", len(movie_credits))
-            print("TV CREDITS:", len(tv_credits))
+        print("CAST MEMBERS:", len(cast))
 
     else:
+
         print("MOVIE NOT FOUND")

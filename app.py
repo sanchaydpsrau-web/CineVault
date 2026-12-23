@@ -59,6 +59,23 @@ def execute_db(sql, values=()):
 
 
 # ==========================================
+# IMAGE HELPERS
+# ==========================================
+
+def prepare_movie(movie):
+    if movie:
+        movie["poster_url"] = get_poster_url(
+            movie.get("poster_path"),
+            "w342"
+        )
+        movie["backdrop_url"] = get_backdrop_url(
+            movie.get("backdrop_path")
+        )
+
+    return movie
+
+
+# ==========================================
 # TMDB INTEGRATION
 # ==========================================
 
@@ -76,7 +93,6 @@ def update_movie_from_tmdb(movie):
         )
 
         if not tmdb_data:
-            print("TMDB: No matching movie found.")
             return movie
 
         execute_db(
@@ -99,15 +115,13 @@ def update_movie_from_tmdb(movie):
             )
         )
 
-        print("TMDB information saved:", movie["title"])
-
-        updated_movie = query_db(
+        updated = query_db(
             "SELECT * FROM movies WHERE movie_id = %s",
             (movie["movie_id"],),
             one=True
         )
 
-        return updated_movie if updated_movie else movie
+        return updated if updated else movie
 
     except Exception as error:
         print("TMDB UPDATE ERROR:", repr(error))
@@ -124,7 +138,9 @@ def login_required(function):
         if "user_id" not in session:
             flash("Please log in to use your watchlist.", "warning")
             return redirect(url_for("login"))
+
         return function(*args, **kwargs)
+
     return wrapper
 
 
@@ -134,7 +150,9 @@ def admin_required(function):
         if not session.get("is_admin"):
             flash("Please sign in as the administrator.", "warning")
             return redirect(url_for("admin_login"))
+
         return function(*args, **kwargs)
+
     return wrapper
 
 
@@ -145,22 +163,60 @@ def admin_required(function):
 @app.route("/")
 def home():
 
+    featured_movie = query_db(
+        """
+        SELECT *
+        FROM movies
+        WHERE poster_path IS NOT NULL
+          AND poster_path != ''
+          AND backdrop_path IS NOT NULL
+          AND backdrop_path != ''
+        ORDER BY RAND()
+        LIMIT 1
+        """,
+        one=True
+    )
+
+    if not featured_movie:
+        featured_movie = query_db(
+            """
+            SELECT *
+            FROM movies
+            WHERE poster_path IS NOT NULL
+              AND poster_path != ''
+            ORDER BY RAND()
+            LIMIT 1
+            """,
+            one=True
+        )
+
     featured = query_db(
         """
-        SELECT * FROM movies
-        ORDER BY average_rating DESC, title
-        LIMIT 8
+        SELECT *
+        FROM movies
+        WHERE poster_path IS NOT NULL
+          AND poster_path != ''
+        ORDER BY RAND()
+        LIMIT 10
         """
     )
 
-    total = query_db(
+    total_row = query_db(
         "SELECT COUNT(*) AS total FROM movies",
         one=True
-    )["total"]
+    )
+
+    total = total_row["total"] if total_row else 0
+
+    prepare_movie(featured_movie)
+
+    for movie in featured:
+        prepare_movie(movie)
 
     return render_template(
         "index.html",
         featured=featured,
+        featured_movie=featured_movie,
         total=total
     )
 
@@ -175,26 +231,59 @@ def explore():
     search = request.args.get("q", "").strip()
     genre = request.args.get("genre", "").strip()
 
-    sql = "SELECT * FROM movies WHERE 1=1"
+    sql = """
+        SELECT *
+        FROM movies
+        WHERE 1 = 1
+    """
+
     values = []
 
     if search:
         sql += " AND title LIKE %s"
-        values.append(f"%{search}%")
+        values.append("%" + search + "%")
 
     if genre:
-        sql += " AND genres LIKE %s"
-        values.append(f"%{genre}%")
+        sql += """
+            AND FIND_IN_SET(
+                %s,
+                REPLACE(
+                    REPLACE(genres, '|', ','),
+                    ', ',
+                    ','
+                )
+            ) > 0
+        """
+        values.append(genre)
 
     sql += " ORDER BY title LIMIT 300"
 
     movies = query_db(sql, tuple(values))
 
     genres = [
-        "Action", "Adventure", "Animation", "Comedy", "Crime",
-        "Documentary", "Drama", "Fantasy", "Horror", "Mystery",
-        "Romance", "Science Fiction", "Thriller"
+        "Action",
+        "Adventure",
+        "Animation",
+        "Children",
+        "Comedy",
+        "Crime",
+        "Documentary",
+        "Drama",
+        "Fantasy",
+        "Film-Noir",
+        "Horror",
+        "IMAX",
+        "Musical",
+        "Mystery",
+        "Romance",
+        "Sci-Fi",
+        "Thriller",
+        "War",
+        "Western"
     ]
+
+    for movie in movies:
+        prepare_movie(movie)
 
     return render_template(
         "explore.html",
@@ -212,104 +301,85 @@ def explore():
 @app.route("/movie/<int:movie_id>")
 def movie_detail(movie_id):
 
-    print("\n" + "=" * 45)
-    print("MOVIE DETAIL ROUTE WORKING:", movie_id)
+    movie = query_db(
+        "SELECT * FROM movies WHERE movie_id = %s",
+        (movie_id,),
+        one=True
+    )
 
-    try:
-        movie = query_db(
-            "SELECT * FROM movies WHERE movie_id = %s",
-            (movie_id,),
-            one=True
+    if not movie:
+        flash("That movie could not be found.", "warning")
+        return redirect(url_for("explore"))
+
+    movie = update_movie_from_tmdb(movie)
+    prepare_movie(movie)
+
+    details = None
+
+    if movie.get("tmdb_id"):
+        try:
+            details = get_movie_full_details(movie["tmdb_id"])
+        except Exception as error:
+            print("TMDB DETAILS ERROR:", repr(error))
+
+    if details:
+
+        credits = details.get("credits", {})
+        videos = details.get("videos", {}).get("results", [])
+
+        cast = credits.get("cast", [])[:12]
+        crew = credits.get("crew", [])
+
+        directors = [
+            person for person in crew
+            if person.get("job") == "Director"
+        ]
+
+        writers = [
+            person for person in crew
+            if person.get("job") in ["Writer", "Screenplay"]
+        ]
+
+        trailers = [
+            video for video in videos
+            if video.get("site") == "YouTube"
+            and video.get("type") == "Trailer"
+            and video.get("key")
+        ]
+
+        trailers.sort(
+            key=lambda video: not video.get("official", False)
         )
 
-        if not movie:
-            print("MOVIE NOT FOUND")
-            flash("That movie could not be found.", "warning")
-            return redirect(url_for("explore"))
+        similar = details.get("similar", {}).get("results", [])[:8]
 
-        movie = update_movie_from_tmdb(movie)
+        details["cast"] = cast
+        details["directors"] = directors
+        details["writers"] = writers
+        details["trailers"] = trailers
+        details["similar"] = similar
 
-        details = None
+        details["backdrop_url"] = get_backdrop_url(
+            details.get("backdrop_path")
+        )
 
-        if movie.get("tmdb_id"):
-
-            try:
-                print("FETCHING FULL TMDB DETAILS:", movie["tmdb_id"])
-
-                details = get_movie_full_details(movie["tmdb_id"])
-
-                print("TMDB DETAILS RECEIVED:", bool(details))
-
-            except Exception as error:
-                print("TMDB DETAILS ERROR:", repr(error))
-
-        else:
-            print("NO TMDB ID FOUND FOR THIS MOVIE")
-
-        if details:
-
-            credits = details.get("credits", {})
-            videos = details.get("videos", {}).get("results", [])
-
-            cast = credits.get("cast", [])[:12]
-            crew = credits.get("crew", [])
-
-            directors = [
-                person for person in crew
-                if person.get("job") == "Director"
-            ]
-
-            writers = [
-                person for person in crew
-                if person.get("job") in ["Writer", "Screenplay"]
-            ]
-
-            trailers = [
-                video for video in videos
-                if video.get("site") == "YouTube"
-                and video.get("type") == "Trailer"
-            ]
-
-            similar = details.get("similar", {}).get("results", [])[:8]
-
-            details["cast"] = cast
-            details["directors"] = directors
-            details["writers"] = writers
-            details["trailers"] = trailers
-            details["similar"] = similar
-
-            details["backdrop_url"] = get_backdrop_url(
-                details.get("backdrop_path")
+        for person in cast:
+            person["photo_url"] = get_profile_url(
+                person.get("profile_path"),
+                "w185"
             )
 
-            for person in cast:
-                person["photo_url"] = get_poster_url(
-                    person.get("profile_path"),
-                    "w185"
-                )
+        for similar_movie in similar:
+            similar_movie["poster_url"] = get_poster_url(
+                similar_movie.get("poster_path"),
+                "w342"
+            )
 
-            for similar_movie in similar:
-                similar_movie["poster_url"] = get_poster_url(
-                    similar_movie.get("poster_path"),
-                    "w342"
-                )
-
-        print("DETAILS LOADED:", bool(details))
-        print("CAST COUNT:", len(details.get("cast", [])) if details else 0)
-        print("DIRECTORS:", len(details.get("directors", [])) if details else 0)
-        print("TRAILERS:", len(details.get("trailers", [])) if details else 0)
-        print("SIMILAR MOVIES:", len(details.get("similar", [])) if details else 0)
-        print("=" * 45 + "\n")
-
-        return render_template(
-            "movie.html",
-            movie=movie,
-            details=details
-        )
-
-    except Exception as error:
-        print("MOVIE PAGE ERROR:", repr(error))
-        raise
+    return render_template(
+        "movie.html",
+        movie=movie,
+        details=details
+    )
 
 
 # ==========================================
@@ -320,8 +390,6 @@ def movie_detail(movie_id):
 def person_detail(person_id):
 
     try:
-        print("FETCHING ACTOR PROFILE:", person_id)
-
         details = get_person_full_details(person_id)
 
         if not details:
@@ -361,10 +429,6 @@ def person_detail(person_id):
         details["profile_url"] = get_profile_url(
             details.get("profile_path")
         )
-
-        print("ACTOR:", details.get("name"))
-        print("MOVIE CREDITS:", len(movies))
-        print("TV CREDITS:", len(tv_shows))
 
         return render_template(
             "person.html",
@@ -481,6 +545,9 @@ def watchlist():
         (session["user_id"],)
     )
 
+    for movie in movies:
+        prepare_movie(movie)
+
     return render_template("watchlist.html", movies=movies)
 
 
@@ -497,7 +564,6 @@ def add_watchlist(movie_id):
     )
 
     flash("Movie saved to your watchlist.", "success")
-
     return redirect(request.referrer or url_for("explore"))
 
 
@@ -507,7 +573,8 @@ def toggle_watched(watchlist_id):
 
     item = query_db(
         """
-        SELECT watched FROM watchlist
+        SELECT watched
+        FROM watchlist
         WHERE watchlist_id = %s AND user_id = %s
         """,
         (watchlist_id, session["user_id"]),
@@ -517,7 +584,8 @@ def toggle_watched(watchlist_id):
     if item:
         execute_db(
             """
-            UPDATE watchlist SET watched = %s
+            UPDATE watchlist
+            SET watched = %s
             WHERE watchlist_id = %s AND user_id = %s
             """,
             (not item["watched"], watchlist_id, session["user_id"])
@@ -539,7 +607,6 @@ def remove_watchlist(watchlist_id):
     )
 
     flash("Movie removed.", "success")
-
     return redirect(url_for("watchlist"))
 
 
@@ -567,7 +634,6 @@ def admin_login():
 def admin_logout():
 
     session.pop("is_admin", None)
-
     return redirect(url_for("home"))
 
 
@@ -579,10 +645,15 @@ def admin():
         "SELECT * FROM movies ORDER BY title LIMIT 300"
     )
 
-    total = query_db(
+    total_row = query_db(
         "SELECT COUNT(*) AS total FROM movies",
         one=True
-    )["total"]
+    )
+
+    total = total_row["total"] if total_row else 0
+
+    for movie in movies:
+        prepare_movie(movie)
 
     return render_template(
         "admin.html",
@@ -623,7 +694,6 @@ def admin_delete(movie_id):
     )
 
     flash("Movie deleted.", "success")
-
     return redirect(url_for("admin"))
 
 

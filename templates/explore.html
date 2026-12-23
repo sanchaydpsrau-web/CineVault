@@ -1,84 +1,231 @@
 
 {% extends "base.html" %}
+
 {% block title %}Explore — CineVault{% endblock %}
 
 {% block content %}
 
-<section class="page-heading">
-    <p class="eyebrow">THE COLLECTION</p>
-    <h1>Explore the <em>vault.</em></h1>
-    <p>Search the library and discover your next favourite film.</p>
+<!-- FEATURED FILM -->
+{% if movies %}
+
+{% set featured = movies[0] %}
+
+<section class="featured-hero explore-hero"
+{% if featured.backdrop_path %}
+style="background-image:
+linear-gradient(90deg,#08090d 0%,rgba(8,9,13,.88) 42%,rgba(8,9,13,.2) 100%),
+linear-gradient(0deg,#08090d,transparent 65%),
+url('https://image.tmdb.org/t/p/original{{ featured.backdrop_path }}');"
+{% elif featured.poster_path %}
+style="background-image:
+linear-gradient(90deg,#08090d 0%,rgba(8,9,13,.9) 45%,rgba(8,9,13,.25) 100%),
+url('https://image.tmdb.org/t/p/original{{ featured.poster_path }}');"
+{% endif %}>
+
+    <div class="featured-content">
+
+        <span class="featured-label">
+            <span class="live-dot"></span>
+            NOW DISCOVERING
+        </span>
+
+        <p class="featured-subtitle">FROM THE CINEVAULT COLLECTION</p>
+
+        <h1>{{ featured.title }}</h1>
+
+        <div class="featured-meta">
+            <span>{{ featured.release_year or 'Classic' }}</span>
+            <span>{{ featured.genres or 'Feature Film' }}</span>
+            {% if featured.average_rating %}
+            <span class="featured-rating">
+                ★ {{ featured.average_rating }}
+            </span>
+            {% endif %}
+        </div>
+
+        <p class="featured-description">
+            Discover the story, explore the cast and experience more.
+        </p>
+
+        <div class="featured-actions">
+            <a class="button primary"
+               href="{{ url_for('movie_detail', movie_id=featured.movie_id) }}">
+                Explore film →
+            </a>
+
+            <a class="button secondary" href="#movie-collection">
+                Browse collection
+            </a>
+        </div>
+
+    </div>
+
+    <div class="featured-index">
+        <span>01</span>
+        <span class="featured-index-line"></span>
+        <span>SPOTLIGHT</span>
+    </div>
+
 </section>
 
-<form class="searchbar" method="get">
-    <input
-        name="q"
-        value="{{ search }}"
-        placeholder="Search by movie title..."
-    >
+{% endif %}
 
-    <select name="genre">
+
+<!-- DISCOVERY HEADER -->
+<section class="discovery-header">
+
+    <div>
+        <p class="eyebrow">THE WORLD OF CINEMA</p>
+        <h2>Find your next <em>favourite.</em></h2>
+        <p class="discovery-subtitle">
+            Thousands of stories. One place to discover them.
+        </p>
+    </div>
+
+</section>
+
+
+<!-- SEARCH AND FILTER -->
+<form class="premium-search" method="get" action="{{ url_for('explore') }}">
+
+    <div class="search-input-wrap">
+        <span class="search-icon">⌕</span>
+
+        <input
+            type="search"
+            name="q"
+            value="{{ search }}"
+            placeholder="Search movies..."
+        >
+    </div>
+
+    <select name="genre" onchange="this.form.submit()">
+
         <option value="">All genres</option>
 
         {% for g in genres %}
-        <option value="{{ g }}" {% if selected_genre == g %}selected{% endif %}>
+        <option value="{{ g }}"
+            {% if selected_genre == g %}selected{% endif %}>
             {{ g }}
         </option>
         {% endfor %}
+
     </select>
 
-    <button class="button primary">Search</button>
+    <button type="submit" class="button primary search-button">
+        Search
+    </button>
+
+    {% if search or selected_genre %}
+    <a class="clear-filter" href="{{ url_for('explore') }}">
+        Clear filters ×
+    </a>
+    {% endif %}
+
 </form>
 
-<p class="result-count">
-    {{ movies|length }} results shown · Maximum 300 per search
-</p>
 
-<div class="movie-grid">
+<!-- COLLECTION -->
+<section class="collection-section" id="movie-collection">
 
-    {% for movie in movies %}
+    <div class="collection-heading">
 
-    <a class="movie-card" href="{{ url_for('movie_detail', movie_id=movie.movie_id) }}">
+        <div>
+            <p class="eyebrow">CINEMA, CURATED</p>
 
-        <div class="poster">
+            <h2>
+                {% if search %}
+                    Results for "{{ search }}"
+                {% elif selected_genre %}
+                    {{ selected_genre }} collection
+                {% else %}
+                    Explore the vault
+                {% endif %}
+            </h2>
+        </div>
 
-            {% if movie.poster_path %}
+        <span class="collection-count">
+            {{ movies|length }} FILMS
+        </span>
+
+    </div>
+
+
+    <div class="premium-movie-grid">
+
+        {% for movie in movies[1:] %}
+
+        <a class="premium-movie-card"
+           href="{{ url_for('movie_detail', movie_id=movie.movie_id) }}">
+
+            <div class="premium-poster">
+
+                {% if movie.poster_path %}
 
                 <img
-                    src="https://image.tmdb.org/t/p/original{{ movie.poster_path }}"
-                    alt="{{ movie.title }} poster"
+                    src="https://image.tmdb.org/t/p/w500{{ movie.poster_path }}"
+                    alt="{{ movie.title }}"
                     loading="lazy"
+                    onerror="this.style.display='none';this.nextElementSibling.style.display='flex';"
                 >
 
-            {% else %}
-
-                <div class="poster-placeholder">
-                    <span class="poster-monogram">{{ movie.title[:1] }}</span>
-                    <span class="poster-year">
-                        {{ movie.release_year or 'CLASSIC' }}
-                    </span>
+                <div class="poster-fallback" style="display:none">
+                    {{ movie.title[:1] }}
                 </div>
 
-            {% endif %}
+                {% else %}
 
+                <div class="poster-fallback">
+                    {{ movie.title[:1] }}
+                </div>
+
+                {% endif %}
+
+                <div class="poster-overlay">
+                    <span class="poster-view">VIEW FILM ↗</span>
+                </div>
+
+                {% if movie.average_rating %}
+                <span class="poster-rating">
+                    ★ {{ movie.average_rating }}
+                </span>
+                {% endif %}
+
+            </div>
+
+            <div class="premium-movie-info">
+
+                <h3>{{ movie.title }}</h3>
+
+                <div class="premium-movie-meta">
+                    <span>{{ movie.release_year or 'Unknown year' }}</span>
+                    <span>{{ movie.genres or 'Cinema' }}</span>
+                </div>
+
+            </div>
+
+        </a>
+
+        {% else %}
+
+        <div class="empty-collection">
+            <h3>No films found</h3>
+            <p>Try another title or genre.</p>
         </div>
 
-        <div class="movie-meta">
-            <h3>{{ movie.title }}</h3>
-            <p>{{ movie.genres }}</p>
-            <span class="rating">
-                ★ {{ movie.average_rating or '—' }}
-            </span>
-        </div>
+        {% endfor %}
 
-    </a>
+    </div>
 
-    {% else %}
+    <p class="collection-note">
+        Showing up to 300 titles.
+    </p>
 
-    <p>No matching movies found. Try another search.</p>
+</section>
 
-    {% endfor %}
 
-</div>
+<p class="tmdb-credit">
+    This product uses the TMDB API but is not endorsed or certified by TMDB.
+</p>
 
 {% endblock %}

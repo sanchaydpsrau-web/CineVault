@@ -1,36 +1,70 @@
+
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}CineVault{% endblock %}</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <title>{% block title %}CineVault — Discover Cinema{% endblock %}</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css', v=2) }}">
 </head>
+
 <body>
+
 <header class="topbar">
-  <a class="brand" href="{{ url_for('home') }}"><span class="brand-mark">C</span>CINE<span>VAULT</span></a>
-  <nav>
-    <a href="{{ url_for('home') }}">Home</a>
-    <a href="{{ url_for('explore') }}">Explore</a>
-    {% if session.get('user_id') %}
-      <a href="{{ url_for('watchlist') }}">My Vault</a>
-      <span class="nav-user">{{ session.get('username') }}</span>
-      <a href="{{ url_for('logout') }}">Logout</a>
-    {% else %}
-      <a href="{{ url_for('login') }}">Login</a>
-      <a class="nav-cta" href="{{ url_for('register') }}">Join</a>
-    {% endif %}
-  </nav>
+
+    <a class="brand" href="{{ url_for('home') }}">
+        <span class="brand-symbol">C</span>
+        <span>CINE<span class="brand-red">VAULT</span></span>
+    </a>
+
+    <nav class="main-nav">
+        <a href="{{ url_for('home') }}">Home</a>
+        <a href="{{ url_for('explore') }}">Discover</a>
+
+        {% if session.get('user_id') %}
+            <a href="{{ url_for('watchlist') }}">My Vault</a>
+            <span class="nav-user">{{ session.get('username') }}</span>
+            <a href="{{ url_for('logout') }}">Logout</a>
+        {% else %}
+            <a href="{{ url_for('login') }}">Login</a>
+            <a class="nav-cta" href="{{ url_for('register') }}">Join CineVault</a>
+        {% endif %}
+    </nav>
+
 </header>
+
 <main class="page">
-  {% with messages = get_flashed_messages(with_categories=true) %}
-    {% if messages %}<div class="messages">{% for category, message in messages %}
-      <div class="flash {{ category }}">{{ message }}</div>
-    {% endfor %}</div>{% endif %}
-  {% endwith %}
-  {% block content %}{% endblock %}
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            <div class="messages">
+                {% for category, message in messages %}
+                    <div class="flash {{ category }}">{{ message }}</div>
+                {% endfor %}
+            </div>
+        {% endif %}
+    {% endwith %}
+
+    {% block content %}{% endblock %}
+
 </main>
-<footer><span class="brand small">CINE<span>VAULT</span></span><span>Discover. Collect. Experience.</span><span>Class 12 Computer Science Project</span></footer>
+
+<footer class="site-footer">
+    <a class="brand footer-brand" href="{{ url_for('home') }}">
+        CINE<span class="brand-red">VAULT</span>
+    </a>
+
+    <span>Discover. Collect. Experience.</span>
+    <span>Powered by cinema.</span>
+</footer>
+
 <script src="{{ url_for('static', filename='app.js') }}"></script>
+
 </body>
 </html>
